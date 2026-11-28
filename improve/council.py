@@ -22,6 +22,10 @@ NO_AGREEMENT = "Claude and Codex did not agree"
 NO_CHANGES = "The agreed fix changed no files"
 
 
+class _HeadMovedError(RuntimeError):
+    pass
+
+
 class IterationContext(Protocol):
     """The parts of the iteration loop that a council iteration uses."""
 
@@ -121,7 +125,7 @@ class CouncilIteration:
         head = _head()
         if head and head == self.head:
             return
-        raise RuntimeError(
+        raise _HeadMovedError(
             f"HEAD moved from {self.head or 'unknown'} to {head or 'unknown'} during the "
             "iteration: refusing to push commits nobody reviewed"
         )
@@ -149,6 +153,9 @@ class CouncilIteration:
     def discard_after_crash(self) -> bool:
         try:
             self._discard_stray_edits()
+        except _HeadMovedError as error:
+            logger.error("council] %s — stopping", error)
+            return False
         except Exception:
             logger.error(
                 "council] Failed to discard changes after crash, agent edits are still in the "

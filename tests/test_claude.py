@@ -9,7 +9,6 @@ import pytest
 import improve.claude
 import improve.process
 from improve.claude import (
-    WRITE_TOOLS,
     ClaudeResult,
     Result,
     TextDelta,
@@ -454,7 +453,7 @@ class TestRunClaude:
         assert "--dangerously-skip-permissions" in argv
         assert "--permission-mode" not in argv
 
-    def test_leaves_tools_and_output_unrestricted(self):
+    def test_denies_commit_push_merge_continue_and_pr_edit_so_only_the_loop_publishes(self):
         proc = _make_process([_result("")])
         with (
             patch("improve.claude.subprocess.Popen", return_value=proc) as mock_popen,
@@ -463,7 +462,32 @@ class TestRunClaude:
             run_claude("prompt")
 
         argv = mock_popen.call_args[0][0]
-        assert "--disallowedTools" not in argv
+        denied = (
+            "Bash(git commit:*),Bash(git push:*),Bash(git merge --continue:*),Bash(gh pr edit:*)"
+        )
+        assert ("--disallowedTools", denied) in pairwise(argv)
+
+    def test_tells_claude_to_leave_committing_pushing_and_the_pull_request_to_the_loop(self):
+        proc = _make_process([_result("")])
+        with (
+            patch("improve.claude.subprocess.Popen", return_value=proc) as mock_popen,
+            patch("improve.claude.threading.Timer"),
+        ):
+            run_claude("prompt")
+
+        argv = mock_popen.call_args[0][0]
+        instruction = argv[argv.index("--append-system-prompt") + 1]
+        assert all(word in instruction for word in ("git commit", "git push", "pull request"))
+
+    def test_leaves_output_and_session_unrestricted(self):
+        proc = _make_process([_result("")])
+        with (
+            patch("improve.claude.subprocess.Popen", return_value=proc) as mock_popen,
+            patch("improve.claude.threading.Timer"),
+        ):
+            run_claude("prompt")
+
+        argv = mock_popen.call_args[0][0]
         assert "--json-schema" not in argv
         assert "--session-id" not in argv
 
@@ -565,11 +589,14 @@ class TestAskClaude:
         assert ("--permission-prompts", "none") in pairwise(argv)
         assert "--dangerously-skip-permissions" not in argv
 
-    def test_turns_off_the_tools_that_edit_files(self):
+    def test_denies_the_edit_tools_and_the_commands_that_publish(self):
         _, argv = _ask([_structured_result({})])
 
-        assert WRITE_TOOLS == "Edit,Write,NotebookEdit"
-        assert ("--disallowedTools", "Edit,Write,NotebookEdit") in pairwise(argv)
+        denied = (
+            "Edit,Write,NotebookEdit,"
+            "Bash(git commit:*),Bash(git push:*),Bash(git merge --continue:*),Bash(gh pr edit:*)"
+        )
+        assert ("--disallowedTools", denied) in pairwise(argv)
 
     def test_passes_the_schema_as_json(self):
         _, argv = _ask([_structured_result({})])
