@@ -9,7 +9,7 @@ import pytest
 from improve.ci_gh import GitHubCI
 from improve.ci_glab import GitLabCI
 from improve.cli import _parse_args, _validate_phases, main
-from improve.config import Config
+from improve.config import DEFAULT_CODEX_MODEL, Config
 from improve.mode import Mode
 from improve.runner import IterationLoop
 from improve.state import LoopState
@@ -62,7 +62,7 @@ class TestParseArgs:
         assert args.ci_workflow is None
         assert args.phase_timeout is None
         assert args.effort == "max"
-        assert args.codex_model == "gpt-6-astra"
+        assert args.codex_model == "gpt-6.2-astra"
         assert args.council is False
 
     def test_parses_all_custom_values(self, monkeypatch):
@@ -332,7 +332,7 @@ class TestMain:
             (["--skip-ci"], "skip"),
             (["--ci-timeout", "20"], "20m timeout"),
             (["--skip-ci", "--squash"], "Squash:"),
-            (["--skip-ci", "--council"], "Mode:       council\n  Codex:      gpt-6-astra\n"),
+            (["--skip-ci", "--council", "--codex-model", "m-1"], "council\n  Codex:      m-1\n"),
             (["--skip-ci"], "Effort:     max (2700s timeout)\n"),
             (["--skip-ci", "--effort", "medium"], "Effort:     medium (900s timeout)\n"),
         ],
@@ -396,14 +396,15 @@ class TestCouncilOptions:
         mocks["improve.cli.require_tools"].assert_called_once_with(["git", "claude", "gh", "codex"])
 
     def test_checks_the_codex_model_in_council_mode(self, monkeypatch, caplog):
+        argv = ["-n", "1", "--skip-ci", "--council", "--codex-model", "m-1"]
         with (
-            _run_main(monkeypatch, ["-n", "1", "--skip-ci", "--council"]) as mocks,
+            _run_main(monkeypatch, argv) as mocks,
             caplog.at_level(logging.INFO, logger="improve"),
         ):
             main()
 
         mocks["improve.codex.check_model"].assert_called_once_with(_config_of(mocks))
-        assert "preflight] Checking Codex model gpt-6-astra..." in caplog.messages
+        assert "preflight] Checking Codex model m-1..." in caplog.messages
 
     def test_does_not_check_the_codex_model_outside_council_mode(self, monkeypatch):
         with _run_main(monkeypatch, ["-n", "1", "--skip-ci"]) as mocks:
@@ -413,17 +414,16 @@ class TestCouncilOptions:
 
     def test_exits_when_codex_cannot_use_the_model(self, monkeypatch, caplog):
         failing = {"improve.codex.check_model": {"return_value": "model not supported"}}
+        argv = ["-n", "1", "--skip-ci", "--council", "--codex-model", "m-1"]
         with (
-            _run_main(monkeypatch, ["-n", "1", "--skip-ci", "--council"], **failing) as mocks,
+            _run_main(monkeypatch, argv, **failing) as mocks,
             caplog.at_level(logging.ERROR, logger="improve"),
             pytest.raises(SystemExit) as exc_info,
         ):
             main()
 
         assert exc_info.value.code == 1
-        assert caplog.messages == [
-            "preflight] Codex cannot use model gpt-6-astra: model not supported"
-        ]
+        assert caplog.messages == ["preflight] Codex cannot use model m-1: model not supported"]
         mocks["improve.cli.IterationLoop"].assert_not_called()
 
     def test_logs_the_effort_when_starting(self, monkeypatch, caplog):
@@ -451,7 +451,8 @@ class TestCouncilOptions:
         )
         assert "--effort {max,medium} Reasoning effort for every Claude and Codex call" in text
         assert "(default: max)" in text
-        assert "--codex-model CODEX_MODEL Codex model for --council (default: gpt-6-astra)" in text
+        assert "--codex-model CODEX_MODEL Codex model for --council" in text
+        assert f"(default: {DEFAULT_CODEX_MODEL})" in text
         assert (
             "--phase-timeout PHASE_TIMEOUT Seconds before a Claude or Codex call is killed "
             "(default: 2700 at max effort, 900 at medium)"

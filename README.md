@@ -35,9 +35,9 @@ uv tool upgrade iterative-improve
 
 - Python >= 3.10
 - [`uv`](https://docs.astral.sh/uv/) (package manager)
-- [`claude`](https://claude.ai/code) CLI (Claude Code), logged in, with access to [Claude Opus with 1M context](https://code.claude.com/docs/en/model-config#extended-context-with-1m) (included on Max, Team and Enterprise plans; Pro plans need usage credits)
+- [`claude`](https://claude.ai/code) CLI (Claude Code) v2.1.280 or later, logged in, with access to [Claude Opus 5.5](https://code.claude.com/docs/en/model-config)
 - [`gh`](https://cli.github.com/) CLI (GitHub) or [`glab`](https://gitlab.com/gitlab-org/cli) CLI (GitLab), logged in
-- For `--council` only: the [`codex`](https://github.com/openai/codex) CLI, logged in, with access to the model you pass in `--codex-model` (default `gpt-6-astra`)
+- For `--council` only: the [`codex`](https://github.com/openai/codex) CLI, logged in, with access to the model you pass in `--codex-model` (default `gpt-6.2-astra`)
 - `git`, with an `origin` remote you can push to
 
 The repository's base branch must be called `main`: the tool compares your branch with it, merges `origin/main` into your branch, and squashes onto it.
@@ -112,7 +112,7 @@ iterative-improve -n 5 --no-color
 | `--parallel` | off | Run all phases at the same time in git worktrees, then check CI once. Can't be combined with `--batch` or `--council` |
 | `--council` | off | Claude and Codex review together; Claude fixes only what both agree on. See [Council mode](#council-mode). Can't be combined with `--batch` or `--parallel` |
 | `--effort` | `max` | `max` or `medium`, for every Claude and Codex call except merge-conflict resolution, which always uses `max` |
-| `--codex-model` | `gpt-6-astra` | Codex model for `--council`. Model names change often; the tool checks the model before it starts |
+| `--codex-model` | `gpt-6.2-astra` | Codex model for `--council`. Model names change often; the tool checks the model before it starts |
 | `--squash` | off | Squash all branch commits into one after finishing (force-pushes) |
 | `--resume` | off | Continue from saved state after an interruption |
 | `--skip-ci` | off | Don't wait for CI and skip the `gh`/`glab` login checks. Commits are still pushed |
@@ -128,10 +128,10 @@ Every Claude call starts a fresh, non-interactive Claude Code session (council r
 
 ```bash
 claude -p --output-format stream-json --verbose --include-partial-messages \
-  --dangerously-skip-permissions --model 'opus[1m]' --effort <--effort>
+  --dangerously-skip-permissions --model claude-opus-5-5 --effort <--effort>
 ```
 
-- **Model `opus[1m]`**: the newest Claude Opus with the 1M-token context window.
+- **Model `claude-opus-5-5`**: Claude Opus 5.5, which runs with the 1M-token context window by default.
 - **Effort**: `--effort`, `max` by default. `max` is the highest reasoning effort and also uses the most tokens; `medium` is faster and cheaper. Merge-conflict resolution always uses `max`.
 - **Council reviews and rounds** add `--disallowedTools Edit,Write,NotebookEdit`, `--json-schema <schema>` and `--session-id <uuid>` (review) or `--resume <uuid>` (rounds). Claude can still run shell commands there, so the tool discards any file a reviewer changes.
 - **Overrides**: both flags take precedence over your own choices (`/model` and the `model` and `effortLevel` settings). The exception is the `CLAUDE_CODE_EFFORT_LEVEL` environment variable, which replaces `--effort` if it's set. Limits still apply: a `maxEffortLevel` setting caps the effort, and an organization's model allowlist can block the model.
@@ -216,13 +216,13 @@ The loop also stops when:
 
 ```bash
 # Review: a new read-only session. The thread id comes from the thread.started event.
-codex exec --json -s read-only -m gpt-6-astra -c model_reasoning_effort=max \
+codex exec --json -s read-only -m <--codex-model> -c model_reasoning_effort=<--effort> \
   -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
   --output-schema <schema file> -o <reply file> -
 
 # Rounds 1 and 2 continue the same thread
-codex exec resume <thread id> --json -c sandbox_mode=read-only -m gpt-6-astra \
-  -c model_reasoning_effort=max -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
+codex exec resume <thread id> --json -c sandbox_mode=read-only -m <--codex-model> \
+  -c model_reasoning_effort=<--effort> -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
   --output-schema <schema file> -o <reply file> -
 ```
 

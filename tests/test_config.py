@@ -33,10 +33,10 @@ class TestConfigDefaults:
 
         assert config.effort == "max"
 
-    def test_default_codex_model_is_gpt_6_astra(self):
+    def test_default_codex_model_is_gpt_6_2_astra(self):
         config = Config()
 
-        assert config.codex_model == "gpt-6-astra"
+        assert config.codex_model == "gpt-6.2-astra"
 
 
 class TestEffortTimeouts:

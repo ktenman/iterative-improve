@@ -242,7 +242,7 @@ class TestRunClaude:
                 "type": "result",
                 "subtype": "success",
                 "is_error": True,
-                "result": "There's an issue with the selected model (opus[1m]).",
+                "result": "There's an issue with the selected model.",
             }
         )
         proc = _make_process([event + "\n"], returncode=1)
@@ -329,7 +329,7 @@ class TestRunClaude:
 
         assert "--verbose" in mock_popen.call_args[0][0]
 
-    @pytest.mark.parametrize("flag, value", [("--model", "opus[1m]"), ("--effort", "max")])
+    @pytest.mark.parametrize("flag, value", [("--model", "claude-opus-5-5"), ("--effort", "max")])
     def test_always_starts_claude_with_the_pinned_model_and_effort(self, flag, value):
         proc = _make_process([_result("")])
         with (
@@ -579,7 +579,7 @@ class TestAskClaude:
     def test_keeps_the_pinned_model_and_uses_the_configured_effort(self):
         _, argv = _ask([_structured_result({})], config=replace(_test_config(), effort="medium"))
 
-        assert ("--model", "opus[1m]") in pairwise(argv)
+        assert ("--model", "claude-opus-5-5") in pairwise(argv)
         assert ("--effort", "medium") in pairwise(argv)
 
     def test_runs_in_the_current_directory(self):

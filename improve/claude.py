@@ -164,7 +164,7 @@ def _start_claude(prompt: str, cwd: str | None, extra_args: list[str]) -> subpro
             "--verbose",
             "--include-partial-messages",
             "--model",
-            "opus[1m]",
+            "claude-opus-5-5",
             *extra_args,
         ],
         stdin=subprocess.PIPE,
