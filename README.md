@@ -124,18 +124,22 @@ iterative-improve -n 5 --no-color
 
 ## How Claude is run
 
-Every Claude call starts a fresh, non-interactive Claude Code session (council rounds continue the review's session). That covers each phase, each CI fix, merge-conflict resolution, and the `--squash` commit message:
+Every Claude call starts a fresh, non-interactive Claude Code session (council rounds continue the review's session). That covers each phase, each CI fix, the council's fix, merge-conflict resolution, and the `--squash` commit message:
 
 ```bash
 claude -p --output-format stream-json --verbose --include-partial-messages \
-  --dangerously-skip-permissions --model claude-opus-5-5 --effort <--effort>
+  --model claude-opus-5-5 --effort <--effort> \
+  --dangerously-skip-permissions \
+  --disallowedTools "Bash(git commit:*),Bash(git push:*),Bash(git merge --continue:*),Bash(gh pr edit:*)" \
+  --append-system-prompt "<don't commit, push or edit the pull request>"
 ```
 
 - **Model `claude-opus-5-5`**: Claude Opus 5.5, which runs with the 1M-token context window by default.
 - **Effort**: `--effort`, `max` by default. `max` is the highest reasoning effort and also uses the most tokens; `medium` is faster and cheaper. Merge-conflict resolution always uses `max`.
-- **Council reviews and rounds** add `--disallowedTools Edit,Write,NotebookEdit`, `--json-schema <schema>` and `--session-id <uuid>` (review) or `--resume <uuid>` (rounds). Claude can still run shell commands there, so the tool discards any file a reviewer changes.
+- **Council reviews and rounds** replace the last three lines with `--permission-mode plan --permission-prompts none --disallowedTools "Edit,Write,NotebookEdit,<the deny rules above>"`, and add `--json-schema <schema>` and `--session-id <uuid>` (review) or `--resume <uuid>` (rounds). Claude can still run shell commands there, so the tool discards any file a reviewer changes.
 - **Overrides**: both flags take precedence over your own choices (`/model` and the `model` and `effortLevel` settings). The exception is the `CLAUDE_CODE_EFFORT_LEVEL` environment variable, which replaces `--effort` if it's set. Limits still apply: a `maxEffortLevel` setting caps the effort, and an organization's model allowlist can block the model.
-- **No permission prompts**: `--dangerously-skip-permissions` lets Claude edit files and run any command in your repo without asking. Only run the tool on code you trust.
+- **No permission prompts**: `--dangerously-skip-permissions` lets Claude edit files and run commands in your repo without asking. Only run the tool on code you trust.
+- **Claude doesn't publish**: the tool commits and pushes Claude's changes itself. `--disallowedTools` denies `git commit`, `git push`, `git merge --continue` and `gh pr edit` even when your `CLAUDE.md` asks for them, and `--append-system-prompt` tells Claude not to commit, push or edit the pull request. The deny rules match a command as written, so something like `git -C . commit` still gets through.
 - **Your Claude Code setup still applies**: your login, your `CLAUDE.md` files and the rest of your Claude Code configuration. Put project rules in `CLAUDE.md`.
 - **Output**: the prompt is sent on stdin. Claude's reply is streamed to your terminal (except in `--parallel` mode and for the squash message), and each tool call is logged as one line.
 
@@ -260,7 +264,7 @@ Before the first iteration, the tool checks that:
 
 - `git`, `claude` and `gh`/`glab` are installed (plus `codex` with `--council`)
 - you're on a branch other than `main`/`master`
-- there are no unresolved merge conflicts (if there are, Claude tries to resolve and commit them)
+- there are no unresolved merge conflicts (if there are, Claude tries to resolve them and the tool commits the result)
 - the working tree is clean (`.improve-loop/` doesn't count)
 - the remote is reachable and you can push to it
 - `gh`/`glab` is logged in and can see the repository (skipped with `--skip-ci`)

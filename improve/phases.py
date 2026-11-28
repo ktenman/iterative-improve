@@ -142,6 +142,7 @@ def build_conflict_prompt(conflicts: list[str]) -> str:
         "- Remove all conflict markers (<<<<<<, ======, >>>>>>)\n"
         "- Make sure the resolved code compiles and is correct\n"
         "- Run lint/format/test commands if appropriate\n"
+        "- Stage each resolved file with git add, but don't commit: the tool finishes the merge\n"
         '- Output one line starting with "SUMMARY:" describing what you resolved'
     )
 

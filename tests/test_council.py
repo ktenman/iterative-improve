@@ -492,9 +492,11 @@ class TestStrayEdits:
         assert loop.state.results[-1]["summary"] == CRASHED_SUMMARY
         assert caplog.messages == [
             "council] Iteration crashed",
-            "council] Failed to discard changes after crash, agent edits are still in "
-            "the working tree — stopping",
+            "council] HEAD moved from sha-1 to sha-2 during the iteration: refusing to push "
+            "commits nobody reviewed — stopping",
         ]
+        tracebacks = [record.getMessage() for record in caplog.records if record.exc_info]
+        assert tracebacks == ["council] Iteration crashed"]
 
     def test_a_reviewer_commit_marks_the_branch_unsafe_to_squash(self, tmp_path, monkeypatch):
         loop = _loop(tmp_path, monkeypatch)

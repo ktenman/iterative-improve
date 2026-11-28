@@ -17,7 +17,17 @@ from improve.process import format_duration, terminate, track, untrack
 logger = logging.getLogger("improve")
 
 WRITE_TOOLS = "Edit,Write,NotebookEdit"
-SKIP_PERMISSIONS = ["--dangerously-skip-permissions"]
+PUBLISH_COMMANDS = (
+    "Bash(git commit:*),Bash(git push:*),Bash(git merge --continue:*),Bash(gh pr edit:*)"
+)
+EDIT_WITHOUT_PUBLISHING = [
+    "--dangerously-skip-permissions",
+    "--disallowedTools",
+    PUBLISH_COMMANDS,
+    "--append-system-prompt",
+    "Do not run git commit or git push, and do not edit the pull request: the tool running "
+    "you does that after you finish.",
+]
 READ_ONLY = ["--permission-mode", "plan", "--permission-prompts", "none"]
 
 
@@ -245,7 +255,7 @@ def _run(
 def run_claude(
     prompt: str, cwd: str | None = None, quiet: bool = False, config: Config | None = None
 ) -> ClaudeResult:
-    result, elapsed = _run(prompt, cwd, quiet, config, SKIP_PERMISSIONS)
+    result, elapsed = _run(prompt, cwd, quiet, config, EDIT_WITHOUT_PUBLISHING)
     return ClaudeResult(result.text, elapsed)
 
 
@@ -253,7 +263,12 @@ def ask_claude(
     prompt: str, schema: dict, session: str, resume: bool, config: Config
 ) -> tuple[dict, float]:
     session_args = ["--resume", session] if resume else ["--session-id", session]
-    structured_args = ["--disallowedTools", WRITE_TOOLS, "--json-schema", json.dumps(schema)]
+    structured_args = [
+        "--disallowedTools",
+        f"{WRITE_TOOLS},{PUBLISH_COMMANDS}",
+        "--json-schema",
+        json.dumps(schema),
+    ]
     read_only_args = [*READ_ONLY, *structured_args, *session_args]
     result, elapsed = _run(prompt, None, False, config, read_only_args)
     if not isinstance(result.data, dict):

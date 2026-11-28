@@ -196,6 +196,10 @@ class TestBuildConflictPrompt:
         result = build_conflict_prompt(["a.py", "b.py"])
         assert "a.py\nb.py" in result
 
+    def test_asks_claude_to_stage_resolved_files_so_the_merge_counts_as_resolved(self):
+        result = build_conflict_prompt(["file.py"])
+        assert "git add" in result
+
 
 class TestBuildSquashPrompt:
     def test_returns_prompt_and_fallback_for_single_result(self):
