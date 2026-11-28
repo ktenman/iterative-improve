@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from improve.ci import CIProvider
 
 DEFAULT_EFFORT = "max"
-DEFAULT_CODEX_MODEL = "gpt-6-astra"
+DEFAULT_CODEX_MODEL = "gpt-6.2-astra"
 EFFORT_TIMEOUTS = {"max": 2700, "medium": 900}
 
 
